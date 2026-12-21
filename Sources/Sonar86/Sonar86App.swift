@@ -1,0 +1,34 @@
+import SwiftUI
+
+@main
+struct Sonar86App: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    @State private var library = Library()
+    @State private var player = Player()
+    @State private var downloader = Downloader()
+
+    var body: some Scene {
+        Window("Sonar86", id: "main") {
+            ContentView()
+                .environment(library)
+                .environment(player)
+                .environment(downloader)
+                .frame(minWidth: 560, minHeight: 420)
+                .task { await library.reload() }
+        }
+        .defaultSize(width: 760, height: 560)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Needed when launched as a bare binary via `swift run` (no .app bundle)
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+}

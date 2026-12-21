@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds Sonar86 in release mode and wraps it into build/Sonar86.app
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+swift build -c release
+BIN_DIR="$(swift build -c release --show-bin-path)"
+
+APP="build/Sonar86.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN_DIR/Sonar86" "$APP/Contents/MacOS/Sonar86"
+cp Support/Info.plist "$APP/Contents/Info.plist"
+cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+
+# Ad-hoc signature: runs on the machine that built it, no Apple account needed
+codesign --force --sign - "$APP"
+
+echo "Built $APP"
+echo "Run it with: open $APP   (or drag it into /Applications)"
