@@ -2,14 +2,14 @@ import SwiftUI
 
 struct SaveView: View {
     @Environment(Library.self) private var library
-    @Environment(Player.self) private var player
     @Environment(Downloader.self) private var downloader
-    @State private var link = ""
+    @State private var links = ""
+    @State private var skippedMessage: String?
     @State private var showingNotice = false
     @AppStorage("acceptedCopyrightNotice") private var acceptedNotice = false
 
-    private var canSave: Bool {
-        !downloader.isBusy && !link.trimmingCharacters(in: .whitespaces).isEmpty
+    private var canAdd: Bool {
+        !links.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -41,14 +41,14 @@ struct SaveView: View {
     }
 
     private var form: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 20) {
             VStack(spacing: 8) {
                 Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 48))
+                    .font(.system(size: 44))
                     .foregroundStyle(.tint)
                 Text("Save from YouTube")
                     .font(.title2.bold())
-                Text("Paste a link and the audio is saved to your library.")
+                Text("Paste one or more links. They download one after another.")
                     .foregroundStyle(.secondary)
                 HStack(spacing: 4) {
                     Image(systemName: "c.circle")
@@ -60,95 +60,169 @@ struct SaveView: View {
                 .foregroundStyle(.secondary)
             }
 
-            VStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    TextField("https://www.youtube.com/watch?v=…", text: $link)
+                    TextField("https://www.youtube.com/watch?v=…", text: $links)
                         .textFieldStyle(.roundedBorder)
                         .controlSize(.large)
-                        .onSubmit(save)
-                        .disabled(downloader.isBusy)
-                    Button("Save", action: save)
+                        .onSubmit(add)
+                    Button("Add to Queue", action: add)
                         .controlSize(.large)
                         .buttonStyle(.borderedProminent)
-                        .disabled(!canSave)
+                        .disabled(!canAdd)
                 }
-                status
-                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                if let skippedMessage {
+                    Label(skippedMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
-            .frame(maxWidth: 520)
+            .frame(maxWidth: 560)
 
-            if !downloader.recent.isEmpty {
-                recent.frame(maxWidth: 520)
+            if !downloader.queue.isEmpty {
+                queueList
+                    .frame(maxWidth: 560)
             }
+            Spacer(minLength: 0)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var queueList: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Queue").font(.headline)
+                if downloader.remainingCount > 0 {
+                    Text("\(downloader.remainingCount) left")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if downloader.queue.contains(where: \.isFinished) {
+                    Button("Clear Finished") { downloader.clearFinished() }
+                        .buttonStyle(.link)
+                }
+            }
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(downloader.queue) { item in
+                        QueueRow(item: item)
+                    }
+                }
+            }
+        }
+    }
+
+    private func add() {
+        guard canAdd else { return }
+        let notLinks = downloader.enqueue(links, into: library.folder)
+        links = ""
+        skippedMessage = notLinks.isEmpty
+            ? nil
+            : "Skipped \(notLinks.count == 1 ? "1 entry" : "\(notLinks.count) entries") that \(notLinks.count == 1 ? "isn't a link" : "aren't links"): \(notLinks.joined(separator: " "))"
+    }
+}
+
+private struct QueueRow: View {
+    let item: Downloader.QueueItem
+
+    @Environment(Library.self) private var library
+    @Environment(Player.self) private var player
+    @Environment(Downloader.self) private var downloader
+
+    var body: some View {
+        HStack(spacing: 10) {
+            icon
+                .frame(width: 20)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                detail
+            }
+
+            Spacer(minLength: 8)
+            actions
+        }
+        .padding(10)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var name: String {
+        if case .saved(let saved) = item.status {
+            return saved.file.deletingPathExtension().lastPathComponent
+        }
+        return item.title ?? item.link
+    }
+
     @ViewBuilder
-    private var status: some View {
-        switch downloader.state {
-        case .idle:
-            Color.clear
+    private var icon: some View {
+        switch item.status {
+        case .waiting:
+            Image(systemName: "clock").foregroundStyle(.secondary)
+        case .downloading, .processing:
+            ProgressView().controlSize(.small)
+        case .saved:
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .failed:
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+        }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch item.status {
+        case .waiting:
+            Text("Waiting").font(.caption).foregroundStyle(.secondary)
         case .downloading(let progress):
-            ProgressView(value: progress) {
-                Text("Downloading… \(Int(progress * 100))%").font(.caption)
+            HStack(spacing: 8) {
+                ProgressView(value: progress)
+                Text("\(Int(progress * 100))%")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 34, alignment: .trailing)
             }
         case .processing:
-            ProgressView { Text("Converting & tagging…").font(.caption) }
-                .progressViewStyle(.linear)
-        case .finished(let title):
-            VStack(alignment: .leading, spacing: 4) {
-                Label("Saved “\(title)”", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                if let item = downloader.recent.first, !item.isCreativeCommons {
-                    Text("This video isn't marked Creative Commons. Only keep it if you have permission from the creator.")
+            Text("Converting & tagging…").font(.caption).foregroundStyle(.secondary)
+        case .saved(let saved):
+            HStack(spacing: 8) {
+                LicenseBadge(item: saved).font(.caption)
+                if !saved.isCreativeCommons {
+                    Text("Only keep it if you have permission.")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.secondary)
                 }
             }
         case .failed(let message):
-            Label(message, systemImage: "exclamationmark.triangle.fill")
+            Text(message)
+                .font(.caption)
                 .foregroundStyle(.red)
                 .textSelection(.enabled)
+                .lineLimit(3)
         }
     }
 
-    private var recent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Saved this session")
-                .font(.headline)
-            ForEach(downloader.recent) { item in
-                HStack {
-                    Image(systemName: "music.note")
-                        .foregroundStyle(.secondary)
-                    Text(item.file.deletingPathExtension().lastPathComponent)
-                        .lineLimit(1)
-                    Spacer()
-                    LicenseBadge(item: item)
-                        .font(.caption)
-                    if let track = library.tracks.first(where: { $0.url == item.file }) {
-                        Button("Play", systemImage: "play.fill") {
-                            player.play(track, in: library.tracks)
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                    }
-                }
-                .padding(8)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 6))
+    @ViewBuilder
+    private var actions: some View {
+        switch item.status {
+        case .waiting:
+            Button("Remove from Queue", systemImage: "xmark") { downloader.remove(item.id) }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Remove from queue")
+        case .saved(let saved):
+            if let track = library.tracks.first(where: { $0.url == saved.file }) {
+                Button("Play", systemImage: "play.fill") { player.play(track, in: library.tracks) }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Play")
             }
-        }
-    }
-
-    private func save() {
-        guard canSave else { return }
-        let target = link
-        Task {
-            if await downloader.download(target, into: library.folder) != nil {
-                link = ""
-                await library.reload()
-            }
+        case .failed:
+            Button("Retry") { downloader.retry(item.id) }
+                .buttonStyle(.borderless)
+        default:
+            EmptyView()
         }
     }
 }

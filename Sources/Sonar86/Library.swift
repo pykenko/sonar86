@@ -156,6 +156,10 @@ final class Library {
         return String(name.prefix(200))
     }
 
+    func track(named fileName: String) -> Track? {
+        tracksByFileName[fileName]
+    }
+
     /// The playlist's songs in order, skipping any whose file is gone.
     func tracks(for playlist: Playlist) -> [Track] {
         playlist.songs.compactMap { tracksByFileName[$0] }

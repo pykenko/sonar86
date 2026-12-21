@@ -64,7 +64,7 @@ struct ContentView: View {
                 Label("Playlists", systemImage: "square.grid.2x2")
                     .tag(SidebarItem.playlists)
                 Label("Save from YouTube", systemImage: "arrow.down.circle")
-                    .badge(downloader.isBusy ? Text("…") : nil)
+                    .badge(downloader.remainingCount)
                     .tag(SidebarItem.save)
             }
 

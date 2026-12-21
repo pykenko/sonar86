@@ -8,21 +8,39 @@ struct Sonar86App: App {
     @State private var player = Player()
     @State private var downloader = Downloader()
     @State private var playlists = PlaylistStore()
+    @State private var showingSplash = true
 
     var body: some Scene {
         Window("Sonar86", id: "main") {
-            ContentView()
-                .environment(library)
-                .environment(player)
-                .environment(downloader)
-                .environment(playlists)
-                .frame(minWidth: 680, minHeight: 420)
-                .tint(Theme.accent)
-                .foregroundStyle(Theme.cream)
-                .preferredColorScheme(.dark)
-                .task { await library.reload() }
+            ZStack {
+                ContentView()
+                if showingSplash {
+                    SplashView()
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
+            }
+            .environment(library)
+            .environment(player)
+            .environment(downloader)
+            .environment(playlists)
+            .frame(minWidth: 780, minHeight: 440)
+            .tint(Theme.accent)
+            .foregroundStyle(Theme.cream)
+            .preferredColorScheme(.dark)
+            .task {
+                downloader.onSaved = { [library] in await library.reload() }
+                SpaceBarShortcut.install(for: player)
+                await library.reload()
+                player.restoreSession(from: library)
+            }
+            .task {
+                try? await Task.sleep(for: .seconds(1.5))
+                withAnimation(.easeOut(duration: 0.4)) { showingSplash = false }
+            }
         }
-        .defaultSize(width: 760, height: 560)
+        .defaultSize(width: 920, height: 600)
+        .commands { PlayerCommands(player: player) }
     }
 }
 

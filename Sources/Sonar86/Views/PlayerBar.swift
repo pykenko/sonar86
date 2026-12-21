@@ -3,6 +3,7 @@ import SwiftUI
 struct PlayerBar: View {
     @Environment(Player.self) private var player
     @State private var scrubPosition: Double?   // non-nil while the user drags the slider
+    @State private var showingUpNext = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -17,18 +18,34 @@ struct PlayerBar: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            .frame(width: 170, alignment: .leading)
+            .frame(width: 150, alignment: .leading)
 
-            HStack(spacing: 16) {
-                Button("Previous", systemImage: "backward.fill") { player.previous() }
-                Button(player.isPlaying ? "Pause" : "Play",
-                       systemImage: player.isPlaying ? "pause.fill" : "play.fill") { player.togglePlayPause() }
-                    .font(.title2)
-                Button("Next", systemImage: "forward.fill") { player.next() }
+            HStack(spacing: 14) {
+                @Bindable var player = player
+                Toggle(isOn: $player.shuffle) {
+                    Image(systemName: "shuffle")
+                }
+                .toggleStyle(.button)
+                .foregroundStyle(player.shuffle ? Theme.accent : Color.secondary)
+                .help(player.shuffle ? "Shuffle is on" : "Shuffle is off")
+
+                Group {
+                    Button("Previous", systemImage: "backward.fill") { player.previous() }
+                    Button(player.isPlaying ? "Pause" : "Play",
+                           systemImage: player.isPlaying ? "pause.fill" : "play.fill") { player.togglePlayPause() }
+                        .font(.title2)
+                    Button("Next", systemImage: "forward.fill") { player.next() }
+                }
+                .disabled(player.current == nil)
+
+                Button("Repeat", systemImage: player.repeatMode == .one ? "repeat.1" : "repeat") {
+                    player.repeatMode = player.repeatMode.next
+                }
+                .foregroundStyle(player.repeatMode == .off ? Color.secondary : Theme.accent)
+                .help(repeatHelp)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .disabled(player.current == nil)
 
             HStack(spacing: 6) {
                 Text(formatTime(scrubPosition ?? player.currentTime))
@@ -51,9 +68,26 @@ struct PlayerBar: View {
             .disabled(player.current == nil)
 
             VolumeControl()
+
+            Button("Up Next", systemImage: "list.bullet") { showingUpNext.toggle() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .foregroundStyle(showingUpNext ? Theme.accent : Color.secondary)
+                .help("Up Next")
+                .popover(isPresented: $showingUpNext, arrowEdge: .top) {
+                    UpNextView()
+                }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+    }
+
+    private var repeatHelp: String {
+        switch player.repeatMode {
+        case .off: "Repeat is off"
+        case .all: "Repeating all"
+        case .one: "Repeating this song"
+        }
     }
 }
 
@@ -85,5 +119,88 @@ struct VolumeControl: View {
                 .help("Volume \(Int(player.volume * 100))%")
         }
         .foregroundStyle(.secondary)
+    }
+}
+
+/// What's playing now and what plays after it.
+struct UpNextView: View {
+    @Environment(Player.self) private var player
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Up Next")
+                .font(.title3.bold())
+                .padding(14)
+
+            Divider()
+
+            if player.current == nil {
+                ContentUnavailableView(
+                    "Nothing playing",
+                    systemImage: "music.note",
+                    description: Text("Play a song, or right-click songs and choose Add to Queue.")
+                )
+            } else {
+                List {
+                    if let current = player.current {
+                        Section("Now Playing") {
+                            row(current, highlighted: true)
+                        }
+                    }
+                    if !player.upNext.isEmpty {
+                        Section {
+                            ForEach(Array(player.upNext.enumerated()), id: \.offset) { offset, track in
+                                row(track)
+                                    .contextMenu {
+                                        Button("Remove from Queue") { player.removeFromUpNext(at: offset) }
+                                    }
+                            }
+                        } header: {
+                            HStack {
+                                Text("Queue")
+                                Spacer()
+                                Button("Clear") { player.clearUpNext() }
+                                    .buttonStyle(.link)
+                            }
+                        }
+                    }
+                    let rest = player.index.map { Array(player.queue.dropFirst($0 + 1)) } ?? []
+                    if !rest.isEmpty {
+                        Section(player.shuffle ? "Next (shuffled)" : "Next") {
+                            ForEach(Array(rest.enumerated()), id: \.offset) { _, track in
+                                row(track)
+                            }
+                        }
+                    }
+                    if player.upcoming.isEmpty {
+                        Text(player.repeatMode == .off ? "Nothing after this song." : "Starts over after this song.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .themedList()
+            }
+        }
+        .frame(width: 340, height: 420)
+        .background(Theme.background)
+    }
+
+    private func row(_ track: Track, highlighted: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            Artwork(data: track.artwork, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(track.title)
+                    .fontWeight(highlighted ? .semibold : .regular)
+                    .foregroundStyle(highlighted ? Theme.accent : Theme.cream)
+                    .lineLimit(1)
+                Text(track.artist)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text(formatTime(track.duration))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
     }
 }

@@ -136,8 +136,16 @@ struct PlaylistView: View {
             }
         }
         .contextMenu(forSelectionType: Track.ID.self) { ids in
+            if !ids.isEmpty {
+                let chosen = tracks.filter { ids.contains($0.id) }
+                if chosen.count == 1 {
+                    Button("Play") { player.play(chosen[0], in: tracks) }
+                }
+                Button("Play Next") { player.playNext(chosen) }
+                Button("Add to Queue") { player.addToQueue(chosen) }
+                Divider()
+            }
             if ids.count == 1, let track = tracks.first(where: { $0.id == ids.first }) {
-                Button("Play") { player.play(track, in: tracks) }
                 Button("Rename…") { renaming = track }
                 Button("Show in Finder") { library.reveal(track) }
                 Divider()

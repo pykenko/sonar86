@@ -106,9 +106,12 @@ struct LibraryView: View {
         .contextMenu(forSelectionType: Track.ID.self) { ids in
             if ids.count == 1, let track = track(ids.first) {
                 Button("Play") { player.play(track, in: visibleTracks) }
-                Divider()
             }
             if !ids.isEmpty {
+                let chosen = visibleTracks.filter { ids.contains($0.id) }
+                Button("Play Next") { player.playNext(chosen) }
+                Button("Add to Queue") { player.addToQueue(chosen) }
+                Divider()
                 addToPlaylistMenu(ids)
             }
             if ids.count == 1, let track = track(ids.first) {

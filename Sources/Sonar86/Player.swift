@@ -6,36 +6,80 @@ import Observation
 @MainActor
 @Observable
 final class Player {
-    private(set) var queue: [Track] = []
-    private(set) var index: Int?
+    enum RepeatMode: String {
+        case off, all, one
+
+        var next: RepeatMode {
+            switch self {
+            case .off: .all
+            case .all: .one
+            case .one: .off
+            }
+        }
+    }
+
+    private(set) var current: Track?
     private(set) var isPlaying = false
     private(set) var currentTime: Double = 0
     private(set) var duration: Double = 0
+
+    /// What's playing, in play order (shuffled when shuffle is on).
+    private(set) var queue: [Track] = []
+    /// Position in `queue` of the last song played from it.
+    private(set) var index: Int?
+    /// Songs added with "Play Next" / "Add to Queue". They play before the rest of `queue`.
+    private(set) var upNext: [Track] = []
+
+    var shuffle = false {
+        didSet {
+            guard shuffle != oldValue else { return }
+            UserDefaults.standard.set(shuffle, forKey: Keys.shuffle)
+            reorderForShuffle()
+        }
+    }
+
+    var repeatMode = RepeatMode.off {
+        didSet { UserDefaults.standard.set(repeatMode.rawValue, forKey: Keys.repeatMode) }
+    }
 
     /// 0...1. Saved between launches.
     var volume: Double = 1 {
         didSet {
             player.volume = Float(volume)
-            UserDefaults.standard.set(volume, forKey: Self.volumeKey)
+            UserDefaults.standard.set(volume, forKey: Keys.volume)
         }
     }
 
-    @ObservationIgnored private var volumeBeforeMute: Double = 1
-    @ObservationIgnored private static let volumeKey = "volume"
+    /// Everything that will play after the current song.
+    var upcoming: [Track] {
+        let rest = index.map { Array(queue.dropFirst($0 + 1)) } ?? []
+        return upNext + rest
+    }
 
-    var current: Track? {
-        guard let index, queue.indices.contains(index) else { return nil }
-        return queue[index]
+    /// The queue in its original (unshuffled) order.
+    @ObservationIgnored private var originalQueue: [Track] = []
+    @ObservationIgnored private var volumeBeforeMute: Double = 1
+    @ObservationIgnored private var lastSessionSave = Date.distantPast
+
+    private enum Keys {
+        static let volume = "volume"
+        static let shuffle = "shuffle"
+        static let repeatMode = "repeatMode"
+        static let session = "lastSession"
     }
 
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
+    @ObservationIgnored private var quitObserver: NSObjectProtocol?
 
     init() {
-        let saved = UserDefaults.standard.object(forKey: Self.volumeKey) as? Double ?? 1
-        volume = saved
-        player.volume = Float(saved)
+        let defaults = UserDefaults.standard
+        let savedVolume = defaults.object(forKey: Keys.volume) as? Double ?? 1
+        volume = savedVolume
+        player.volume = Float(savedVolume)
+        shuffle = defaults.bool(forKey: Keys.shuffle)
+        repeatMode = RepeatMode(rawValue: defaults.string(forKey: Keys.repeatMode) ?? "") ?? .off
 
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
@@ -47,6 +91,10 @@ final class Player {
                 if let d = self.player.currentItem?.duration, d.isNumeric {
                     self.duration = d.seconds
                 }
+                // Remember the position every few seconds
+                if self.isPlaying, Date().timeIntervalSince(self.lastSessionSave) > 5 {
+                    self.saveSession()
+                }
             }
         }
 
@@ -55,19 +103,66 @@ final class Player {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.next() }
+            MainActor.assumeIsolated { self?.songEnded() }
+        }
+
+        quitObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveSession() }
         }
 
         setUpRemoteCommands()
     }
 
-    // MARK: - Controls
+    // MARK: - Playing
 
     /// Plays `track`, using `list` as the queue (so next/previous walk through it).
     func play(_ track: Track, in list: [Track]) {
-        queue = list
-        index = list.firstIndex(of: track) ?? 0
-        startCurrent()
+        originalQueue = list
+        if shuffle {
+            queue = [track] + list.filter { $0.id != track.id }.shuffled()
+            index = 0
+        } else {
+            queue = list
+            index = list.firstIndex(of: track) ?? 0
+        }
+        start(track)
+    }
+
+    /// Puts songs at the front of Up Next.
+    func playNext(_ tracks: [Track]) {
+        guard !tracks.isEmpty else { return }
+        if current == nil {
+            play(tracks[0], in: tracks)
+            return
+        }
+        upNext.insert(contentsOf: tracks, at: 0)
+        saveSession()
+    }
+
+    /// Adds songs to the end of Up Next.
+    func addToQueue(_ tracks: [Track]) {
+        guard !tracks.isEmpty else { return }
+        if current == nil {
+            play(tracks[0], in: tracks)
+            return
+        }
+        upNext.append(contentsOf: tracks)
+        saveSession()
+    }
+
+    func removeFromUpNext(at offset: Int) {
+        guard upNext.indices.contains(offset) else { return }
+        upNext.remove(at: offset)
+        saveSession()
+    }
+
+    func clearUpNext() {
+        upNext.removeAll()
+        saveSession()
     }
 
     func togglePlayPause() {
@@ -86,13 +181,20 @@ final class Player {
         player.pause()
         isPlaying = false
         updateNowPlaying()
+        saveSession()
     }
 
     func next() {
-        guard let index else { return }
-        if index + 1 < queue.count {
+        if !upNext.isEmpty {
+            start(upNext.removeFirst())
+        } else if let index, index + 1 < queue.count {
             self.index = index + 1
-            startCurrent()
+            start(queue[index + 1])
+        } else if repeatMode != .off, !queue.isEmpty {
+            // Repeat all: back to the start (reshuffled if shuffle is on)
+            if shuffle { queue.shuffle() }
+            index = 0
+            start(queue[0])
         } else {
             stop()
         }
@@ -100,26 +202,50 @@ final class Player {
 
     func previous() {
         // Like most players: restart the song if we're more than 3s in
-        guard let index, index > 0, currentTime <= 3 else {
+        guard currentTime <= 3, let index, index > 0 else {
             seek(to: 0)
             return
         }
         self.index = index - 1
-        startCurrent()
+        start(queue[index - 1])
+    }
+
+    private func songEnded() {
+        if repeatMode == .one {
+            seek(to: 0)
+            player.play()
+        } else {
+            next()
+        }
+    }
+
+    private func reorderForShuffle() {
+        guard let current, !originalQueue.isEmpty else { return }
+        if shuffle {
+            queue = [current] + originalQueue.filter { $0.id != current.id }.shuffled()
+            index = 0
+        } else {
+            queue = originalQueue
+            index = originalQueue.firstIndex(of: current) ?? index
+        }
+        saveSession()
     }
 
     /// Called after a song is renamed (its file URL changes).
     func replace(_ oldID: Track.ID, with track: Track) {
-        let wasCurrent = current?.id == oldID
         queue = queue.map { $0.id == oldID ? track : $0 }
-        guard wasCurrent else { return }
+        originalQueue = originalQueue.map { $0.id == oldID ? track : $0 }
+        upNext = upNext.map { $0.id == oldID ? track : $0 }
+        guard current?.id == oldID else { return }
 
+        current = track
         let position = currentTime
         let wasPlaying = isPlaying
         player.replaceCurrentItem(with: AVPlayerItem(url: track.url))
         player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
         if wasPlaying { player.play() }
         updateNowPlaying()
+        saveSession()
     }
 
     func toggleMute() {
@@ -131,6 +257,10 @@ final class Player {
         }
     }
 
+    func changeVolume(by amount: Double) {
+        volume = min(1, max(0, volume + amount))
+    }
+
     func seek(to seconds: Double) {
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
         currentTime = seconds
@@ -140,21 +270,75 @@ final class Player {
     func stop() {
         player.pause()
         player.replaceCurrentItem(with: nil)
+        current = nil
         isPlaying = false
         index = nil
         currentTime = 0
         duration = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         MPNowPlayingInfoCenter.default().playbackState = .stopped
+        saveSession()
     }
 
-    private func startCurrent() {
-        guard let track = current else { stop(); return }
+    private func start(_ track: Track) {
+        current = track
         player.replaceCurrentItem(with: AVPlayerItem(url: track.url))
         currentTime = 0
         duration = track.duration
         player.play()
         isPlaying = true
+        updateNowPlaying()
+        saveSession()
+    }
+
+    // MARK: - Remember where you left off
+
+    private struct Session: Codable {
+        var queue: [String]
+        var originalQueue: [String]
+        var upNext: [String]
+        var index: Int?
+        var current: String
+        var position: Double
+    }
+
+    private func saveSession() {
+        lastSessionSave = Date()
+        guard let current else {
+            UserDefaults.standard.removeObject(forKey: Keys.session)
+            return
+        }
+        let session = Session(
+            queue: queue.map(\.url.lastPathComponent),
+            originalQueue: originalQueue.map(\.url.lastPathComponent),
+            upNext: upNext.map(\.url.lastPathComponent),
+            index: index,
+            current: current.url.lastPathComponent,
+            position: currentTime
+        )
+        if let data = try? JSONEncoder().encode(session) {
+            UserDefaults.standard.set(data, forKey: Keys.session)
+        }
+    }
+
+    /// Loads the last song (paused, at the same position) once the library is loaded.
+    func restoreSession(from library: Library) {
+        guard current == nil,
+              let data = UserDefaults.standard.data(forKey: Keys.session),
+              let session = try? JSONDecoder().decode(Session.self, from: data),
+              let track = library.track(named: session.current) else { return }
+
+        queue = session.queue.compactMap(library.track(named:))
+        originalQueue = session.originalQueue.compactMap(library.track(named:))
+        upNext = session.upNext.compactMap(library.track(named:))
+        index = queue.firstIndex(of: track)
+
+        current = track
+        player.replaceCurrentItem(with: AVPlayerItem(url: track.url))
+        player.seek(to: CMTime(seconds: session.position, preferredTimescale: 600))
+        currentTime = session.position
+        duration = track.duration
+        isPlaying = false
         updateNowPlaying()
     }
 

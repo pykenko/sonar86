@@ -9,10 +9,13 @@ Paste a YouTube link and it saves the audio to your library using [yt-dlp](https
 
 - Plays local audio (m4a, mp3, aac, wav, aiff, flac) from `~/Music/Sonar86`
 - Add songs from your Mac with the **+** button or by dragging files into the window (they are moved into `~/Music/Sonar86`)
-- Save songs from a YouTube link (downloaded as m4a with title, artist and cover art)
+- Save songs from YouTube links (downloaded as m4a with title, artist and cover art). Paste several links and they download one after another in a queue
 - Playlists home page: a grid of your playlists with their cover and name
 - Playlists with a name and cover picture: pick songs from your library, reorder by dragging, play or shuffle
 - Rename songs (right-click → Rename…): updates the title inside the file and the file name
+- Shuffle, repeat (all / one) and an Up Next queue (right-click → Play Next / Add to Queue)
+- Keyboard shortcuts: Space play/pause, ⌘← / ⌘→ previous / next, ⌘↑ / ⌘↓ volume
+- Remembers the last song and position when you reopen the app
 - Media keys and Control Center "Now Playing" support
 - Search, double-click to play, next / previous, seeking
 
