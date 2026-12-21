@@ -12,6 +12,17 @@ final class Player {
     private(set) var currentTime: Double = 0
     private(set) var duration: Double = 0
 
+    /// 0...1. Saved between launches.
+    var volume: Double = 1 {
+        didSet {
+            player.volume = Float(volume)
+            UserDefaults.standard.set(volume, forKey: Self.volumeKey)
+        }
+    }
+
+    @ObservationIgnored private var volumeBeforeMute: Double = 1
+    @ObservationIgnored private static let volumeKey = "volume"
+
     var current: Track? {
         guard let index, queue.indices.contains(index) else { return nil }
         return queue[index]
@@ -22,6 +33,10 @@ final class Player {
     @ObservationIgnored private var endObserver: NSObjectProtocol?
 
     init() {
+        let saved = UserDefaults.standard.object(forKey: Self.volumeKey) as? Double ?? 1
+        volume = saved
+        player.volume = Float(saved)
+
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
             queue: .main
@@ -91,6 +106,15 @@ final class Player {
         }
         self.index = index - 1
         startCurrent()
+    }
+
+    func toggleMute() {
+        if volume > 0 {
+            volumeBeforeMute = volume
+            volume = 0
+        } else {
+            volume = volumeBeforeMute > 0 ? volumeBeforeMute : 1
+        }
     }
 
     func seek(to seconds: Double) {

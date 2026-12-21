@@ -14,7 +14,7 @@ struct Sonar86App: App {
                 .environment(library)
                 .environment(player)
                 .environment(downloader)
-                .frame(minWidth: 560, minHeight: 420)
+                .frame(minWidth: 680, minHeight: 420)
                 .task { await library.reload() }
         }
         .defaultSize(width: 760, height: 560)
