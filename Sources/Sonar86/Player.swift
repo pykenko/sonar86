@@ -153,6 +153,12 @@ final class Player {
         }
     }
 
+    /// MediaPlayer asks for the image on a background thread, so this closure must not be
+    /// tied to the main actor (it would crash Swift 6's isolation check).
+    nonisolated private static func makeArtwork(_ image: NSImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
+    }
+
     private func updateNowPlaying() {
         let info = MPNowPlayingInfoCenter.default()
         guard let track = current else {
@@ -168,7 +174,7 @@ final class Player {
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
         ]
         if let data = track.artwork, let image = NSImage(data: data) {
-            dict[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            dict[MPMediaItemPropertyArtwork] = Self.makeArtwork(image)
         }
         info.nowPlayingInfo = dict
         info.playbackState = isPlaying ? .playing : .paused

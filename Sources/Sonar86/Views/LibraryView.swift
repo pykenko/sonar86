@@ -1,10 +1,14 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @Environment(Library.self) private var library
     @Environment(Player.self) private var player
     @State private var selection = Set<Track.ID>()
     @State private var search = ""
+    @State private var showingImporter = false
+    @State private var isDropTarget = false
+    @State private var importMessage: String?
 
     private var visibleTracks: [Track] {
         guard !search.isEmpty else { return library.tracks }
@@ -19,9 +23,10 @@ struct LibraryView: View {
                 ContentUnavailableView {
                     Label("No music yet", systemImage: "music.note.list")
                 } description: {
-                    Text("Save songs from YouTube, or drop audio files into ~/Music/Sonar86.")
+                    Text("Add songs from your Mac, drag audio files here, or save them from YouTube.")
                 } actions: {
-                    Button("Open Music Folder") { library.openFolder() }
+                    Button("Add Songs…") { showingImporter = true }
+                        .buttonStyle(.borderedProminent)
                 }
             } else {
                 table
@@ -30,7 +35,38 @@ struct LibraryView: View {
         .navigationTitle("Library")
         .navigationSubtitle("\(library.tracks.count) songs")
         .searchable(text: $search, prompt: "Search songs")
+        .overlay {
+            if isDropTarget {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(.tint, style: StrokeStyle(lineWidth: 3, dash: [8]))
+                    .background(.tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay {
+                        Label("Drop to add to your library", systemImage: "plus.circle.fill")
+                            .font(.title3.bold())
+                            .foregroundStyle(.tint)
+                    }
+                    .padding(8)
+                    .allowsHitTesting(false)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            add(urls)
+            return true
+        } isTargeted: { isDropTarget = $0 }
+        .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { add(urls) }
+        }
+        .alert("Some files weren't added", isPresented: Binding(
+            get: { importMessage != nil },
+            set: { if !$0 { importMessage = nil } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(importMessage ?? "")
+        }
         .toolbar {
+            Button("Add Songs", systemImage: "plus") { showingImporter = true }
+                .help("Add audio files to your library (they are moved into ~/Music/Sonar86)")
             Button("Reload", systemImage: "arrow.clockwise") {
                 Task { await library.reload() }
             }
@@ -75,6 +111,16 @@ struct LibraryView: View {
         } primaryAction: { ids in
             // Double-click / Return plays
             if let track = track(ids.first) { player.play(track, in: visibleTracks) }
+        }
+    }
+
+    private func add(_ urls: [URL]) {
+        Task {
+            let result = await library.importFiles(urls)
+            if !result.skipped.isEmpty {
+                let added = result.added == 1 ? "Added 1 song." : "Added \(result.added) songs."
+                importMessage = added + "\n\nSkipped:\n" + result.skipped.joined(separator: "\n")
+            }
         }
     }
 

@@ -8,6 +8,7 @@ Paste a YouTube link and it saves the audio to your library using [yt-dlp](https
 ## Features
 
 - Plays local audio (m4a, mp3, aac, wav, aiff, flac) from `~/Music/Sonar86`
+- Add songs from your Mac with the **+** button or by dragging files into the window (they are moved into `~/Music/Sonar86`)
 - Save songs from a YouTube link (downloaded as m4a with title, artist and cover art)
 - Media keys and Control Center "Now Playing" support
 - Search, double-click to play, next / previous, seeking

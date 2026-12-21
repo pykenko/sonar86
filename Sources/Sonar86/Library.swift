@@ -32,6 +32,54 @@ final class Library {
         tracks = loaded.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
+    struct ImportResult {
+        var added = 0
+        var skipped: [String] = []
+    }
+
+    /// Moves audio files into the library folder. Non-audio files are skipped.
+    func importFiles(_ urls: [URL]) async -> ImportResult {
+        var result = ImportResult()
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        for url in urls {
+            let name = url.lastPathComponent
+            guard Self.audioExtensions.contains(url.pathExtension.lowercased()) else {
+                result.skipped.append("\(name) (not a supported audio file)")
+                continue
+            }
+            if url.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL {
+                continue
+            }
+
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+
+            do {
+                try FileManager.default.moveItem(at: url, to: availableDestination(for: url))
+                result.added += 1
+            } catch {
+                result.skipped.append("\(name) (\(error.localizedDescription))")
+            }
+        }
+
+        await reload()
+        return result
+    }
+
+    /// "Song.mp3", or "Song 2.mp3", "Song 3.mp3"… if that name is taken.
+    private func availableDestination(for url: URL) -> URL {
+        let base = url.deletingPathExtension().lastPathComponent
+        let ext = url.pathExtension
+        var candidate = folder.appendingPathComponent(url.lastPathComponent)
+        var number = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = folder.appendingPathComponent("\(base) \(number)").appendingPathExtension(ext)
+            number += 1
+        }
+        return candidate
+    }
+
     func openFolder() {
         NSWorkspace.shared.open(folder)
     }

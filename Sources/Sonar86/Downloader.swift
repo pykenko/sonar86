@@ -108,10 +108,6 @@ final class Downloader {
         }
     }
 
-    func reset() {
-        state = .idle
-    }
-
     // MARK: - Helpers
 
     private func handle(_ line: String) {
