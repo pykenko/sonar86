@@ -11,6 +11,7 @@ struct PlaylistView: View {
     @Environment(Player.self) private var player
     @State private var selection = Set<Track.ID>()
     @State private var showingAddSongs = false
+    @State private var renaming: Track?
 
     var body: some View {
         if let playlist = store.playlist(playlistID) {
@@ -32,6 +33,7 @@ struct PlaylistView: View {
                     songList(tracks)
                 }
             }
+            .renameSongAlert($renaming)
             .navigationTitle(playlist.name)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
@@ -136,6 +138,7 @@ struct PlaylistView: View {
         .contextMenu(forSelectionType: Track.ID.self) { ids in
             if ids.count == 1, let track = tracks.first(where: { $0.id == ids.first }) {
                 Button("Play") { player.play(track, in: tracks) }
+                Button("Rename…") { renaming = track }
                 Button("Show in Finder") { library.reveal(track) }
                 Divider()
             }

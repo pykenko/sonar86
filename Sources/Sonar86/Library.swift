@@ -71,15 +71,89 @@ final class Library {
 
     /// "Song.mp3", or "Song 2.mp3", "Song 3.mp3"… if that name is taken.
     private func availableDestination(for url: URL) -> URL {
-        let base = url.deletingPathExtension().lastPathComponent
-        let ext = url.pathExtension
-        var candidate = folder.appendingPathComponent(url.lastPathComponent)
+        availableURL(name: url.deletingPathExtension().lastPathComponent, ext: url.pathExtension)
+    }
+
+    private func availableURL(name: String, ext: String) -> URL {
+        var candidate = folder.appendingPathComponent(name).appendingPathExtension(ext)
         var number = 2
         while FileManager.default.fileExists(atPath: candidate.path) {
-            candidate = folder.appendingPathComponent("\(base) \(number)").appendingPathExtension(ext)
+            candidate = folder.appendingPathComponent("\(name) \(number)").appendingPathExtension(ext)
             number += 1
         }
         return candidate
+    }
+
+    struct RenameError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    /// Writes the new title into the file's metadata (with ffmpeg, no re-encoding)
+    /// and renames the file to match. Returns the song's new file URL.
+    func rename(_ track: Track, to newTitle: String) async throws -> URL {
+        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw RenameError(message: "The name can't be empty.") }
+        guard let ffmpeg = Downloader.locate("ffmpeg") else {
+            throw RenameError(message: "Renaming needs ffmpeg. Install it with: brew install ffmpeg")
+        }
+
+        let ext = track.url.pathExtension
+        // Hidden temp file, so a library reload never picks it up
+        let temp = folder.appendingPathComponent(".rename-\(UUID().uuidString)").appendingPathExtension(ext)
+        defer { try? FileManager.default.removeItem(at: temp) }
+
+        let output = OutputCollector()
+        let status = try await Downloader.run(
+            ffmpeg,
+            arguments: [
+                "-nostdin", "-y", "-loglevel", "error",
+                "-i", track.url.path,
+                "-map", "0", "-c", "copy",        // keep every stream (audio + cover art), no re-encode
+                "-map_metadata", "0",             // keep artist, album, etc.
+                "-metadata", "title=\(title)",
+                temp.path,
+            ],
+            environment: ProcessInfo.processInfo.environment,
+            timeout: .seconds(30)
+        ) { output.lines.append($0) }
+
+        if status == SIGTERM {
+            throw RenameError(message: "Renaming took too long and was stopped. Please try again.")
+        }
+        guard status == 0 else {
+            throw RenameError(message: output.lines.last ?? "ffmpeg couldn't update the file.")
+        }
+
+        // Swap in the updated file, then give it the new file name
+        _ = try FileManager.default.replaceItemAt(track.url, withItemAt: temp)
+
+        let safeName = Self.fileName(from: title)
+        var destination = track.url
+        if safeName.lowercased() != track.url.deletingPathExtension().lastPathComponent.lowercased() {
+            destination = availableURL(name: safeName, ext: ext)
+            try FileManager.default.moveItem(at: track.url, to: destination)
+        } else if safeName != track.url.deletingPathExtension().lastPathComponent {
+            // Only the capitalisation changed: go through a temp name (the disk ignores case)
+            destination = folder.appendingPathComponent(safeName).appendingPathExtension(ext)
+            let step = folder.appendingPathComponent(".rename-\(UUID().uuidString)").appendingPathExtension(ext)
+            try FileManager.default.moveItem(at: track.url, to: step)
+            try FileManager.default.moveItem(at: step, to: destination)
+        }
+
+        await reload()
+        return destination
+    }
+
+    /// Makes a title safe to use as a file name.
+    private static func fileName(from title: String) -> String {
+        var name = title
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        while name.hasPrefix(".") { name.removeFirst() }
+        if name.isEmpty { name = "Untitled" }
+        return String(name.prefix(200))
     }
 
     /// The playlist's songs in order, skipping any whose file is gone.
@@ -99,4 +173,9 @@ final class Library {
         try? FileManager.default.trashItem(at: track.url, resultingItemURL: nil)
         await reload()
     }
+}
+
+@MainActor
+private final class OutputCollector {
+    var lines: [String] = []
 }

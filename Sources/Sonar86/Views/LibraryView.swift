@@ -10,6 +10,7 @@ struct LibraryView: View {
     @State private var showingImporter = false
     @State private var isDropTarget = false
     @State private var importMessage: String?
+    @State private var renaming: Track?
 
     private var visibleTracks: [Track] {
         guard !search.isEmpty else { return library.tracks }
@@ -33,6 +34,7 @@ struct LibraryView: View {
                 table
             }
         }
+        .renameSongAlert($renaming)
         .navigationTitle("Songs")
         .navigationSubtitle("\(library.tracks.count) songs")
         .searchable(text: $search, prompt: "Search songs")
@@ -108,6 +110,7 @@ struct LibraryView: View {
                 addToPlaylistMenu(ids)
             }
             if ids.count == 1, let track = track(ids.first) {
+                Button("Rename…") { renaming = track }
                 Button("Show in Finder") { library.reveal(track) }
                 Divider()
                 Button("Move to Trash", role: .destructive) {

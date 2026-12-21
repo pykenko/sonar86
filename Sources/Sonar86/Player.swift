@@ -108,6 +108,20 @@ final class Player {
         startCurrent()
     }
 
+    /// Called after a song is renamed (its file URL changes).
+    func replace(_ oldID: Track.ID, with track: Track) {
+        let wasCurrent = current?.id == oldID
+        queue = queue.map { $0.id == oldID ? track : $0 }
+        guard wasCurrent else { return }
+
+        let position = currentTime
+        let wasPlaying = isPlaying
+        player.replaceCurrentItem(with: AVPlayerItem(url: track.url))
+        player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+        if wasPlaying { player.play() }
+        updateNowPlaying()
+    }
+
     func toggleMute() {
         if volume > 0 {
             volumeBeforeMute = volume

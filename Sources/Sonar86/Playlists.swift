@@ -93,6 +93,15 @@ final class PlaylistStore {
         save()
     }
 
+    /// Used when a song's file is renamed.
+    func renameEverywhere(_ oldName: String, to newName: String) {
+        guard oldName != newName else { return }
+        for i in playlists.indices {
+            playlists[i].songs = playlists[i].songs.map { $0 == oldName ? newName : $0 }
+        }
+        save()
+    }
+
     /// Reorders the songs that are shown. `visible` is the list as displayed (songs whose
     /// file is missing are hidden, so the indices don't match `songs` directly).
     func move(in id: Playlist.ID, visible: [String], from source: IndexSet, to destination: Int) {

@@ -12,6 +12,7 @@ Paste a YouTube link and it saves the audio to your library using [yt-dlp](https
 - Save songs from a YouTube link (downloaded as m4a with title, artist and cover art)
 - Playlists home page: a grid of your playlists with their cover and name
 - Playlists with a name and cover picture: pick songs from your library, reorder by dragging, play or shuffle
+- Rename songs (right-click → Rename…): updates the title inside the file and the file name
 - Media keys and Control Center "Now Playing" support
 - Search, double-click to play, next / previous, seeking
 

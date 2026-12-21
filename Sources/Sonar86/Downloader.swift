@@ -129,10 +129,11 @@ final class Downloader {
     }
 
     /// Runs a process, streaming stdout+stderr line by line. Returns the exit status.
-    nonisolated private static func run(
+    nonisolated static func run(
         _ executable: URL,
         arguments: [String],
         environment: [String: String],
+        timeout: Duration? = nil,
         onLine: @escaping @MainActor @Sendable (String) -> Void
     ) async throws -> Int32 {
         let process = Process()
@@ -141,6 +142,7 @@ final class Downloader {
         process.environment = environment
 
         let pipe = Pipe()
+        process.standardInput = FileHandle.nullDevice   // never share the app's input (ffmpeg would wait on it)
         process.standardOutput = pipe
         process.standardError = pipe
 
@@ -152,6 +154,16 @@ final class Downloader {
         }
 
         try process.run()
+
+        // Stop the process if it runs longer than `timeout`
+        let watchdog = timeout.map { limit in
+            Task {
+                try? await Task.sleep(for: limit)
+                if !Task.isCancelled, process.isRunning { process.terminate() }
+            }
+        }
+        defer { watchdog?.cancel() }
+
         for try await line in pipe.fileHandleForReading.bytes.lines {
             await onLine(line)   // hop to the main actor, in order
         }
