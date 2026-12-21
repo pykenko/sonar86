@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum SidebarItem: Hashable {
+    case playlists
     case songs
     case save
     case playlist(Playlist.ID)
@@ -44,7 +45,7 @@ struct ContentView: View {
             presenting: pendingDelete
         ) { playlist in
             Button("Delete Playlist", role: .destructive) {
-                if selection == .playlist(playlist.id) { selection = .songs }
+                if selection == .playlist(playlist.id) { selection = .playlists }
                 playlists.delete(playlist.id)
             }
         } message: { _ in
@@ -57,6 +58,8 @@ struct ContentView: View {
             Section("Library") {
                 Label("Songs", systemImage: "music.note")
                     .tag(SidebarItem.songs)
+                Label("Playlists", systemImage: "square.grid.2x2")
+                    .tag(SidebarItem.playlists)
                 Label("Save from YouTube", systemImage: "arrow.down.circle")
                     .badge(downloader.isBusy ? Text("…") : nil)
                     .tag(SidebarItem.save)
@@ -93,6 +96,8 @@ struct ContentView: View {
     @ViewBuilder
     private var detail: some View {
         switch selection ?? .songs {
+        case .playlists:
+            playlistsGrid
         case .songs:
             LibraryView()
         case .save:
@@ -101,13 +106,23 @@ struct ContentView: View {
             if playlists.playlist(id) != nil {
                 PlaylistView(
                     playlistID: id,
+                    onBack: { selection = .playlists },
                     onEdit: { editor = .edit(id) },
                     onDelete: { pendingDelete = playlists.playlist(id) }
                 )
                 .id(id)
             } else {
-                LibraryView()
+                playlistsGrid
             }
         }
+    }
+
+    private var playlistsGrid: some View {
+        PlaylistsGridView(
+            onOpen: { selection = .playlist($0) },
+            onNew: { editor = .new },
+            onEdit: { editor = .edit($0) },
+            onDelete: { pendingDelete = $0 }
+        )
     }
 }

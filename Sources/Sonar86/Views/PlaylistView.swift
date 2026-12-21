@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PlaylistView: View {
     let playlistID: Playlist.ID
+    var onBack: () -> Void
     var onEdit: () -> Void
     var onDelete: () -> Void
 
@@ -32,6 +33,12 @@ struct PlaylistView: View {
                 }
             }
             .navigationTitle(playlist.name)
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Button("Playlists", systemImage: "chevron.left", action: onBack)
+                        .help("Back to all playlists")
+                }
+            }
             .sheet(isPresented: $showingAddSongs) {
                 AddSongsSheet(playlistID: playlistID)
             }
