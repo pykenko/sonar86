@@ -152,6 +152,7 @@ struct PlaylistView: View {
                 player.play(track, in: tracks)
             }
         }
+        .themedList()
         .onDeleteCommand { remove(selection) }
     }
 
@@ -208,10 +209,10 @@ struct PlaylistCover: View {
             tile(first, side: size)
         } else {
             ZStack {
-                LinearGradient(colors: [.indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Theme.coverGradient
                 Image(systemName: "music.note.list")
                     .font(.system(size: size * 0.4))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(Theme.cream.opacity(0.9))
             }
         }
     }

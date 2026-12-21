@@ -19,7 +19,7 @@ struct SaveView: View {
             } else {
                 ScrollView {
                     CopyrightNotice { acceptedNotice = true }
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                         .padding(32)
                         .frame(maxWidth: .infinity)
                 }
@@ -36,6 +36,7 @@ struct SaveView: View {
                 }
                 .padding([.horizontal, .bottom], 24)
             }
+            .background(Theme.background)
         }
     }
 
@@ -135,7 +136,7 @@ struct SaveView: View {
                     }
                 }
                 .padding(8)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 6))
             }
         }
     }

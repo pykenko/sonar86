@@ -45,6 +45,7 @@ struct AddSongsSheet: View {
                         .contentShape(Rectangle())
                         .onTapGesture { toggle(fileName, alreadyAdded: alreadyAdded) }
                 }
+                .themedList()
             }
 
             Divider()
@@ -68,6 +69,7 @@ struct AddSongsSheet: View {
             .padding(16)
         }
         .frame(width: 500, height: 540)
+        .background(Theme.background)
     }
 
     private func row(_ track: Track, added: Bool, picked: Bool) -> some View {

@@ -101,6 +101,8 @@ struct LibraryView: View {
             }
             .width(50)
         }
+        .alternatingRowBackgrounds(.disabled)
+        .themedList()
         .contextMenu(forSelectionType: Track.ID.self) { ids in
             if ids.count == 1, let track = track(ids.first) {
                 Button("Play") { player.play(track, in: visibleTracks) }
@@ -170,7 +172,7 @@ struct Artwork: View {
                     .font(.system(size: size * 0.45))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.quaternary)
+                    .background(Theme.surface)
             }
         }
         .frame(width: size, height: size)

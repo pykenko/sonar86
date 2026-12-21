@@ -35,7 +35,10 @@ struct ContentView: View {
             }
             Divider()
             PlayerBar()
+                .background(Theme.surface)
         }
+        .background(Theme.background)
+        .toolbarBackground(Theme.background, for: .windowToolbar)
         .sheet(item: $editor) { mode in
             PlaylistEditor(mode: mode) { newID in selection = .playlist(newID) }
         }
@@ -80,6 +83,8 @@ struct ContentView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.surface)
         .safeAreaInset(edge: .bottom) {
             Button {
                 editor = .new
@@ -93,8 +98,14 @@ struct ContentView: View {
         .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
     }
 
-    @ViewBuilder
     private var detail: some View {
+        detailPage
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
+    }
+
+    @ViewBuilder
+    private var detailPage: some View {
         switch selection ?? .songs {
         case .playlists:
             playlistsGrid

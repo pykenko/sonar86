@@ -17,6 +17,9 @@ struct Sonar86App: App {
                 .environment(downloader)
                 .environment(playlists)
                 .frame(minWidth: 680, minHeight: 420)
+                .tint(Theme.accent)
+                .foregroundStyle(Theme.cream)
+                .preferredColorScheme(.dark)
                 .task { await library.reload() }
         }
         .defaultSize(width: 760, height: 560)

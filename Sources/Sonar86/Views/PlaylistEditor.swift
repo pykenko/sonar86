@@ -76,6 +76,7 @@ struct PlaylistEditor: View {
         }
         .padding(24)
         .frame(width: 460)
+        .background(Theme.background)
         .fileImporter(isPresented: $showingImagePicker, allowedContentTypes: [.image]) { result in
             guard case .success(let url) = result else { return }
             if let data = PlaylistStore.makeCover(from: url) {
@@ -100,14 +101,14 @@ struct PlaylistEditor: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else {
-                LinearGradient(colors: [.indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Theme.coverGradient
                 VStack(spacing: 6) {
                     Image(systemName: "photo.badge.plus")
                         .font(.system(size: 30))
                     Text("Add picture")
                         .font(.caption)
                 }
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Theme.cream.opacity(0.9))
             }
         }
         .frame(width: 140, height: 140)

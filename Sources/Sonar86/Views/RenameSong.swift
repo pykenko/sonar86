@@ -89,6 +89,7 @@ struct RenameSongSheet: View {
         }
         .padding(24)
         .frame(width: 440)
+        .background(Theme.background)
     }
 
     private func rename() {
