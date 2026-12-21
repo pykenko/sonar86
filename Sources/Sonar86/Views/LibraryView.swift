@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct LibraryView: View {
     @Environment(Library.self) private var library
     @Environment(Player.self) private var player
+    @Environment(PlaylistStore.self) private var playlists
     @State private var selection = Set<Track.ID>()
     @State private var search = ""
     @State private var showingImporter = false
@@ -32,7 +33,7 @@ struct LibraryView: View {
                 table
             }
         }
-        .navigationTitle("Library")
+        .navigationTitle("Songs")
         .navigationSubtitle("\(library.tracks.count) songs")
         .searchable(text: $search, prompt: "Search songs")
         .overlay {
@@ -101,16 +102,38 @@ struct LibraryView: View {
         .contextMenu(forSelectionType: Track.ID.self) { ids in
             if ids.count == 1, let track = track(ids.first) {
                 Button("Play") { player.play(track, in: visibleTracks) }
+                Divider()
+            }
+            if !ids.isEmpty {
+                addToPlaylistMenu(ids)
+            }
+            if ids.count == 1, let track = track(ids.first) {
                 Button("Show in Finder") { library.reveal(track) }
                 Divider()
                 Button("Move to Trash", role: .destructive) {
                     if player.current?.id == track.id { player.stop() }
+                    playlists.removeEverywhere(track.url.lastPathComponent)
                     Task { await library.moveToTrash(track) }
                 }
             }
         } primaryAction: { ids in
             // Double-click / Return plays
             if let track = track(ids.first) { player.play(track, in: visibleTracks) }
+        }
+    }
+
+    private func addToPlaylistMenu(_ ids: Set<Track.ID>) -> some View {
+        Menu(ids.count == 1 ? "Add to Playlist" : "Add \(ids.count) Songs to Playlist") {
+            if playlists.playlists.isEmpty {
+                Text("No playlists yet")
+            }
+            ForEach(playlists.playlists) { playlist in
+                Button(playlist.name) {
+                    // Keep the order the songs appear in the table
+                    let names = visibleTracks.filter { ids.contains($0.id) }.map(\.url.lastPathComponent)
+                    playlists.add(names, to: playlist.id)
+                }
+            }
         }
     }
 

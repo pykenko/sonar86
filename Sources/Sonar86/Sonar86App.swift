@@ -7,6 +7,7 @@ struct Sonar86App: App {
     @State private var library = Library()
     @State private var player = Player()
     @State private var downloader = Downloader()
+    @State private var playlists = PlaylistStore()
 
     var body: some Scene {
         Window("Sonar86", id: "main") {
@@ -14,6 +15,7 @@ struct Sonar86App: App {
                 .environment(library)
                 .environment(player)
                 .environment(downloader)
+                .environment(playlists)
                 .frame(minWidth: 680, minHeight: 420)
                 .task { await library.reload() }
         }

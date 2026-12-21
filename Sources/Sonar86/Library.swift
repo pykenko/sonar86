@@ -13,6 +13,7 @@ final class Library {
 
     private(set) var tracks: [Track] = []
     private(set) var isLoading = false
+    private var tracksByFileName: [String: Track] = [:]
 
     func reload() async {
         isLoading = true
@@ -29,6 +30,7 @@ final class Library {
         for url in urls where Self.audioExtensions.contains(url.pathExtension.lowercased()) {
             loaded.append(await Track.load(from: url))
         }
+        tracksByFileName = Dictionary(loaded.map { ($0.url.lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
         tracks = loaded.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
@@ -78,6 +80,11 @@ final class Library {
             number += 1
         }
         return candidate
+    }
+
+    /// The playlist's songs in order, skipping any whose file is gone.
+    func tracks(for playlist: Playlist) -> [Track] {
+        playlist.songs.compactMap { tracksByFileName[$0] }
     }
 
     func openFolder() {
