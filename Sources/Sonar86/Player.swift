@@ -88,7 +88,8 @@ final class Player {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.currentTime = time.seconds
-                if let d = self.player.currentItem?.duration, d.isNumeric {
+                // Only write when it changes: every write makes SwiftUI redraw what shows it
+                if let d = self.player.currentItem?.duration, d.isNumeric, d.seconds != self.duration {
                     self.duration = d.seconds
                 }
                 // Remember the position every few seconds

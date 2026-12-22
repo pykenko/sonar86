@@ -39,14 +39,14 @@ extension View {
     }
 }
 
-/// Speaker icon next to the song that's playing; its waves move while music plays.
+/// Speaker icon next to the song that's playing.
+/// Kept still on purpose: an animated icon redraws every frame and made scrolling the song list lag.
 struct NowPlayingIndicator: View {
     let isPlaying: Bool
 
     var body: some View {
-        Image(systemName: "speaker.wave.2.fill")
+        Image(systemName: isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
             .foregroundStyle(Theme.accent)
-            .symbolEffect(.variableColor.iterative, isActive: isPlaying)
             .help(isPlaying ? "Playing" : "Paused")
     }
 }

@@ -104,7 +104,9 @@ struct SeekBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            // Fixed widths, so the changing digits never resize (and re-lay out) the player bar
             Text(formatTime(scrubPosition ?? player.currentTime))
+                .frame(width: 40, alignment: .trailing)
             Slider(
                 value: Binding(
                     get: { scrubPosition ?? player.currentTime },
@@ -118,6 +120,7 @@ struct SeekBar: View {
                 }
             }
             Text(formatTime(player.duration))
+                .frame(width: 40, alignment: .leading)
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
