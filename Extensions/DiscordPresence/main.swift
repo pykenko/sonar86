@@ -122,6 +122,7 @@ struct NowPlaying: Sendable {
     var duration: Double = 0
     var position: Double = 0
     var isPlaying = false
+    var artworkURL: String?
 
     init(_ info: [AnyHashable: Any]?) {
         title = info?["title"] as? String
@@ -129,6 +130,7 @@ struct NowPlaying: Sendable {
         duration = info?["duration"] as? Double ?? 0
         position = info?["position"] as? Double ?? 0
         isPlaying = info?["isPlaying"] as? Bool ?? false
+        artworkURL = info?["artworkURL"] as? String
     }
 }
 
@@ -184,7 +186,7 @@ final class Presence {
         var activity: [String: Any] = [
             "type": 2,   // "Listening to"
             "details": fit(title),
-            "assets": ["large_image": "logo", "large_text": "Sonar86"],
+            "assets": assets,
         ]
         if !nowPlaying.artist.isEmpty, nowPlaying.artist != "Unknown Artist" {
             activity["state"] = fit("by \(nowPlaying.artist)")
@@ -194,6 +196,20 @@ final class Presence {
             activity["timestamps"] = ["start": Int(start * 1000), "end": Int((start + nowPlaying.duration) * 1000)]
         }
         return activity
+    }
+
+    /// The song's picture (YouTube thumbnail) with the Sonar86 logo as a small badge,
+    /// or just the logo for songs that weren't saved from YouTube.
+    private var assets: [String: String] {
+        guard let artwork = nowPlaying.artworkURL else {
+            return ["large_image": "logo", "large_text": "Sonar86"]
+        }
+        return [
+            "large_image": artwork,
+            "large_text": fit(nowPlaying.title ?? "Sonar86"),
+            "small_image": "logo",
+            "small_text": "Sonar86",
+        ]
     }
 
     /// Discord needs 2–128 characters.

@@ -53,7 +53,7 @@ Extensions are optional add-ons that run as separate programs. Turn them on in *
 
 ### Discord Rich Presence
 
-Shows the song you're playing on your Discord profile ("Listening to Sonar86", with the title, artist and a progress bar). It clears when you pause.
+Shows the song you're playing on your Discord profile ("Listening to Sonar86", with the title, artist, a progress bar and the song's picture). Songs saved from YouTube show their video thumbnail; other songs show the Sonar86 logo. It clears when you pause.
 
 Turn it on in **Settings → Extensions → Discord Rich Presence**. That's all: the Application ID is already set to Sonar86's own Discord app, so there's nothing to set up. The Discord app must be running.
 
@@ -63,7 +63,7 @@ The extension's code is in `Extensions/DiscordPresence/`.
 
 ### Writing an extension
 
-Sonar86 posts a macOS distributed notification named `io.github.sonar86.nowPlaying` whenever the song, play state or position changes. Its `userInfo` contains `title`, `artist`, `duration`, `position` (seconds) and `isPlaying`; when nothing is playing it only contains `isPlaying: false`. Post `io.github.sonar86.requestNowPlaying` to get the current state right away.
+Sonar86 posts a macOS distributed notification named `io.github.sonar86.nowPlaying` whenever the song, play state or position changes. Its `userInfo` contains `title`, `artist`, `duration`, `position` (seconds), `isPlaying` and, for songs saved from YouTube, `artworkURL` (the video's public thumbnail); when nothing is playing it only contains `isPlaying: false`. Post `io.github.sonar86.requestNowPlaying` to get the current state right away.
 
 ## Notes
 

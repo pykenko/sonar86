@@ -80,7 +80,8 @@ final class Player {
     @ObservationIgnored private var quitObserver: NSObjectProtocol?
     @ObservationIgnored private var requestObserver: NSObjectProtocol?
 
-    /// Extensions listen for this (see Extensions/). userInfo: title, artist, duration, position, isPlaying.
+    /// Extensions listen for this (see Extensions/). userInfo: title, artist, duration, position, isPlaying,
+    /// and artworkURL (a public image address) for songs saved from YouTube.
     static let nowPlayingNotification = Notification.Name("io.github.sonar86.nowPlaying")
     /// Extensions post this when they start, to get the current song.
     static let requestNowPlayingNotification = Notification.Name("io.github.sonar86.requestNowPlaying")
@@ -464,6 +465,7 @@ final class Player {
             info["artist"] = current.artist
             info["duration"] = duration
             info["position"] = currentTime
+            if let thumbnail = current.thumbnailURL { info["artworkURL"] = thumbnail }
         }
         DistributedNotificationCenter.default().postNotificationName(
             Self.nowPlayingNotification, object: nil, userInfo: info, deliverImmediately: true
