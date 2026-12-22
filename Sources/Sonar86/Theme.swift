@@ -38,3 +38,15 @@ extension View {
             .background(Theme.background)
     }
 }
+
+/// Speaker icon next to the song that's playing; its waves move while music plays.
+struct NowPlayingIndicator: View {
+    let isPlaying: Bool
+
+    var body: some View {
+        Image(systemName: "speaker.wave.2.fill")
+            .foregroundStyle(Theme.accent)
+            .symbolEffect(.variableColor.iterative, isActive: isPlaying)
+            .help(isPlaying ? "Playing" : "Paused")
+    }
+}

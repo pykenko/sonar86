@@ -104,7 +104,7 @@ struct PlaylistView: View {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .frame(width: 26, alignment: .trailing)
-                    Artwork(data: track.artwork, size: 32)
+                    Artwork(track: track, size: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(track.title)
                             .fontWeight(isCurrent ? .semibold : .regular)
@@ -116,8 +116,7 @@ struct PlaylistView: View {
                     }
                     Spacer()
                     if isCurrent {
-                        Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
-                            .foregroundStyle(.tint)
+                        NowPlayingIndicator(isPlaying: player.isPlaying)
                     }
                     Text(formatTime(track.duration))
                         .font(.caption.monospacedDigit())
@@ -207,7 +206,7 @@ struct PlaylistCover: View {
 
     @ViewBuilder
     private var generated: some View {
-        let art = Array(library.tracks(for: playlist).compactMap(\.artwork).prefix(4))
+        let art = Array(library.tracks(for: playlist).filter { $0.artwork != nil }.prefix(4))
         if art.count == 4 {
             VStack(spacing: 0) {
                 HStack(spacing: 0) { tile(art[0]); tile(art[1]) }
@@ -225,10 +224,10 @@ struct PlaylistCover: View {
         }
     }
 
-    private func tile(_ data: Data, side: CGFloat? = nil) -> some View {
+    private func tile(_ track: Track, side: CGFloat? = nil) -> some View {
         let side = side ?? size / 2
         return Group {
-            if let image = NSImage(data: data) {
+            if let image = ArtworkCache.shared.image(for: track, points: side) {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
                 Color.gray

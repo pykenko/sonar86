@@ -77,7 +77,7 @@ struct AddSongsSheet: View {
             Image(systemName: added || picked ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
                 .foregroundStyle(picked ? Color.accentColor : Color.secondary)
-            Artwork(data: track.artwork, size: 30)
+            Artwork(track: track, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title).lineLimit(1)
                 Text(track.artist)

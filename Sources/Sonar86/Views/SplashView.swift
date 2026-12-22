@@ -8,16 +8,9 @@ struct SplashView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            if let logo = Self.logo {
-                // The logo file is wider than the circle (transparent sides), so crop to the circle
-                Image(nsImage: logo)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: size, height: size)
-                    .clipShape(Circle())
-                    .rotationEffect(.degrees(angle))
-                    .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
-            }
+            LogoMark(size: size)
+                .rotationEffect(.degrees(angle))
+                .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
             Text("Sonar86")
                 .font(.title.bold())
                 .foregroundStyle(Theme.cream)
@@ -28,6 +21,22 @@ struct SplashView: View {
             withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: false)) {
                 angle = 360
             }
+        }
+    }
+}
+
+/// The round Sonar86 logo.
+struct LogoMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        if let logo = Self.logo {
+            // The logo file is wider than the circle (transparent sides), so crop to the circle
+            Image(nsImage: logo)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: size, height: size)
+                .clipShape(Circle())
         }
     }
 

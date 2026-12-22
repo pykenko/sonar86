@@ -16,6 +16,7 @@ Paste a YouTube link and it saves the audio to your library using [yt-dlp](https
 - Shuffle, repeat (all / one) and an Up Next queue (right-click → Play Next / Add to Queue)
 - Keyboard shortcuts: Space play/pause, ⌘← / ⌘→ previous / next, ⌘↑ / ⌘↓ volume
 - Remembers the last song and position when you reopen the app
+- Now Playing view: click the cover in the player bar for a big cover over a blurred background (Esc to close)
 - Media keys and Control Center "Now Playing" support
 - Search, double-click to play, next / previous, seeking
 

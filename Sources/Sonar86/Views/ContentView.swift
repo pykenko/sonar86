@@ -25,6 +25,8 @@ struct ContentView: View {
     @State private var selection: SidebarItem? = .songs
     @State private var editor: PlaylistEditorMode?
     @State private var pendingDelete: Playlist?
+    @State private var showingNowPlaying = false
+    @Environment(Player.self) private var player
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,8 +36,20 @@ struct ContentView: View {
                 detail
             }
             Divider()
-            PlayerBar()
+            PlayerBar(onOpenNowPlaying: { showingNowPlaying = true })
                 .background(Theme.surface)
+        }
+        .overlay {
+            if showingNowPlaying {
+                NowPlayingView(onClose: { showingNowPlaying = false })
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(1)
+            }
+        }
+        .animation(.spring(response: 0.45, dampingFraction: 0.9), value: showingNowPlaying)
+        .toolbar(showingNowPlaying ? .hidden : .visible, for: .windowToolbar)
+        .onChange(of: player.current == nil) {
+            if player.current == nil { showingNowPlaying = false }
         }
         .background(Theme.background)
         .toolbarBackground(Theme.background, for: .windowToolbar)
@@ -85,6 +99,17 @@ struct ContentView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.surface)
+        .safeAreaInset(edge: .top) {
+            HStack(spacing: 10) {
+                LogoMark(size: 30)
+                Text("Sonar86")
+                    .font(.title3.bold())
+                    .foregroundStyle(Theme.cream)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
         .safeAreaInset(edge: .bottom) {
             Button {
                 editor = .new
@@ -99,9 +124,14 @@ struct ContentView: View {
     }
 
     private var detail: some View {
-        detailPage
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.background)
+        ZStack {
+            detailPage
+                .id(selection)
+                .transition(.opacity)
+        }
+        .animation(.easeInOut(duration: 0.18), value: selection)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background)
     }
 
     @ViewBuilder

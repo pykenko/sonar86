@@ -81,13 +81,12 @@ struct LibraryView: View {
         Table(visibleTracks, selection: $selection) {
             TableColumn("Title") { track in
                 HStack(spacing: 8) {
-                    Artwork(data: track.artwork, size: 24)
+                    Artwork(track: track, size: 24)
                     Text(track.title)
                         .fontWeight(player.current?.id == track.id ? .semibold : .regular)
                         .lineLimit(1)
                     if player.current?.id == track.id {
-                        Image(systemName: player.isPlaying ? "speaker.wave.2.fill" : "speaker.fill")
-                            .foregroundStyle(.tint)
+                        NowPlayingIndicator(isPlaying: player.isPlaying)
                             .font(.caption)
                     }
                 }
@@ -161,12 +160,12 @@ struct LibraryView: View {
 }
 
 struct Artwork: View {
-    let data: Data?
+    let track: Track?
     let size: CGFloat
 
     var body: some View {
         Group {
-            if let data, let image = NSImage(data: data) {
+            if let track, let image = ArtworkCache.shared.image(for: track, points: size) {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)

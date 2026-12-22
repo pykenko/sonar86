@@ -43,7 +43,7 @@ struct RenameSongSheet: View {
                 .font(.title2.bold())
 
             HStack(spacing: 12) {
-                Artwork(data: song.artwork, size: 44)
+                Artwork(track: song, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(song.title).lineLimit(1)
                     Text(song.artist)

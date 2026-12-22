@@ -1,71 +1,37 @@
 import SwiftUI
 
 struct PlayerBar: View {
+    var onOpenNowPlaying: () -> Void
+
     @Environment(Player.self) private var player
-    @State private var scrubPosition: Double?   // non-nil while the user drags the slider
     @State private var showingUpNext = false
 
     var body: some View {
         HStack(spacing: 14) {
-            Artwork(data: player.current?.artwork, size: 44)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(player.current?.title ?? "Not playing")
-                    .fontWeight(.medium)
-                    .lineLimit(1)
-                Text(player.current?.artist ?? " ")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .frame(width: 150, alignment: .leading)
-
-            HStack(spacing: 14) {
-                @Bindable var player = player
-                Toggle(isOn: $player.shuffle) {
-                    Image(systemName: "shuffle")
-                }
-                .toggleStyle(.button)
-                .foregroundStyle(player.shuffle ? Theme.accent : Color.secondary)
-                .help(player.shuffle ? "Shuffle is on" : "Shuffle is off")
-
-                Group {
-                    Button("Previous", systemImage: "backward.fill") { player.previous() }
-                    Button(player.isPlaying ? "Pause" : "Play",
-                           systemImage: player.isPlaying ? "pause.fill" : "play.fill") { player.togglePlayPause() }
-                        .font(.title2)
-                    Button("Next", systemImage: "forward.fill") { player.next() }
-                }
-                .disabled(player.current == nil)
-
-                Button("Repeat", systemImage: player.repeatMode == .one ? "repeat.1" : "repeat") {
-                    player.repeatMode = player.repeatMode.next
-                }
-                .foregroundStyle(player.repeatMode == .off ? Color.secondary : Theme.accent)
-                .help(repeatHelp)
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-
-            HStack(spacing: 6) {
-                Text(formatTime(scrubPosition ?? player.currentTime))
-                Slider(
-                    value: Binding(
-                        get: { scrubPosition ?? player.currentTime },
-                        set: { scrubPosition = $0 }
-                    ),
-                    in: 0...max(player.duration, 1)
-                ) { editing in
-                    if !editing, let target = scrubPosition {
-                        player.seek(to: target)
-                        scrubPosition = nil
+            // Cover + title open the Now Playing view
+            Button(action: onOpenNowPlaying) {
+                HStack(spacing: 14) {
+                    Artwork(track: player.current, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(player.current?.title ?? "Not playing")
+                            .fontWeight(.medium)
+                            .lineLimit(1)
+                        Text(player.current?.artist ?? " ")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
+                    .frame(width: 150, alignment: .leading)
                 }
-                Text(formatTime(player.duration))
+                .contentShape(Rectangle())
             }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+            .buttonStyle(.plain)
             .disabled(player.current == nil)
+            .help("Show Now Playing")
+
+            TransportControls(large: false)
+
+            SeekBar()
 
             VolumeControl()
 
@@ -81,6 +47,46 @@ struct PlayerBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }
+}
+
+/// Shuffle, previous, play/pause, next, repeat. Used by the player bar and Now Playing.
+struct TransportControls: View {
+    let large: Bool
+
+    @Environment(Player.self) private var player
+
+    var body: some View {
+        @Bindable var player = player
+        HStack(spacing: large ? 28 : 14) {
+            Toggle(isOn: $player.shuffle) {
+                Image(systemName: "shuffle")
+            }
+            .toggleStyle(.button)
+            .foregroundStyle(player.shuffle ? Theme.accent : Color.secondary)
+            .help(player.shuffle ? "Shuffle is on" : "Shuffle is off")
+
+            Group {
+                Button("Previous", systemImage: "backward.fill") { player.previous() }
+                    .font(large ? .title : .body)
+                Button(player.isPlaying ? "Pause" : "Play",
+                       systemImage: player.isPlaying ? "pause.fill" : "play.fill") { player.togglePlayPause() }
+                    .font(large ? .system(size: 44) : .title2)
+                    .contentTransition(.symbolEffect(.replace))
+                Button("Next", systemImage: "forward.fill") { player.next() }
+                    .font(large ? .title : .body)
+            }
+            .disabled(player.current == nil)
+
+            Button("Repeat", systemImage: player.repeatMode == .one ? "repeat.1" : "repeat") {
+                player.repeatMode = player.repeatMode.next
+            }
+            .foregroundStyle(player.repeatMode == .off ? Color.secondary : Theme.accent)
+            .help(repeatHelp)
+        }
+        .font(large ? .title3 : .body)
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+    }
 
     private var repeatHelp: String {
         switch player.repeatMode {
@@ -88,6 +94,34 @@ struct PlayerBar: View {
         case .all: "Repeating all"
         case .one: "Repeating this song"
         }
+    }
+}
+
+/// Elapsed time, seek slider, total time.
+struct SeekBar: View {
+    @Environment(Player.self) private var player
+    @State private var scrubPosition: Double?   // non-nil while the user drags the slider
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(formatTime(scrubPosition ?? player.currentTime))
+            Slider(
+                value: Binding(
+                    get: { scrubPosition ?? player.currentTime },
+                    set: { scrubPosition = $0 }
+                ),
+                in: 0...max(player.duration, 1)
+            ) { editing in
+                if !editing, let target = scrubPosition {
+                    player.seek(to: target)
+                    scrubPosition = nil
+                }
+            }
+            Text(formatTime(player.duration))
+        }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.secondary)
+        .disabled(player.current == nil)
     }
 }
 
@@ -186,7 +220,7 @@ struct UpNextView: View {
 
     private func row(_ track: Track, highlighted: Bool = false) -> some View {
         HStack(spacing: 10) {
-            Artwork(data: track.artwork, size: 30)
+            Artwork(track: track, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title)
                     .fontWeight(highlighted ? .semibold : .regular)

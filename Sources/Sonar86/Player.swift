@@ -395,7 +395,7 @@ final class Player {
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
         ]
-        if let data = track.artwork, let image = NSImage(data: data) {
+        if let image = ArtworkCache.shared.image(for: track, points: 256) {
             dict[MPMediaItemPropertyArtwork] = Self.makeArtwork(image)
         }
         info.nowPlayingInfo = dict

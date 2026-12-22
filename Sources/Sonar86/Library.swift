@@ -14,22 +14,40 @@ final class Library {
     private(set) var tracks: [Track] = []
     private(set) var isLoading = false
     private var tracksByFileName: [String: Track] = [:]
+    /// Songs already read, with the file's modification date. Unchanged files aren't read again.
+    @ObservationIgnored private var loadedFiles: [URL: (modified: Date, track: Track)] = [:]
 
     func reload() async {
         isLoading = true
         defer { isLoading = false }
 
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let urls = (try? FileManager.default.contentsOfDirectory(
+        let urls = ((try? FileManager.default.contentsOfDirectory(
             at: folder,
-            includingPropertiesForKeys: nil,
+            includingPropertiesForKeys: [.contentModificationDateKey],
             options: [.skipsHiddenFiles]
-        )) ?? []
+        )) ?? []).filter { Self.audioExtensions.contains($0.pathExtension.lowercased()) }
 
+        // Reuse songs whose file hasn't changed; read the rest
         var loaded: [Track] = []
-        for url in urls where Self.audioExtensions.contains(url.pathExtension.lowercased()) {
-            loaded.append(await Track.load(from: url))
+        var toRead: [(url: URL, modified: Date)] = []
+        for url in urls {
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            if let known = loadedFiles[url], known.modified == modified {
+                loaded.append(known.track)
+            } else {
+                toRead.append((url, modified))
+            }
         }
+
+        for (url, modified, track) in await Self.read(toRead) {
+            loadedFiles[url] = (modified, track)
+            loaded.append(track)
+        }
+        let present = Set(urls)
+        loadedFiles = loadedFiles.filter { present.contains($0.key) }
+
+        ArtworkCache.shared.prepareThumbnails(for: loaded)
         tracksByFileName = Dictionary(loaded.map { ($0.url.lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
         tracks = loaded.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
@@ -158,6 +176,26 @@ final class Library {
 
     func track(named fileName: String) -> Track? {
         tracksByFileName[fileName]
+    }
+
+    /// Reads song details, 8 files at a time.
+    private static func read(_ files: [(url: URL, modified: Date)]) async -> [(URL, Date, Track)] {
+        await withTaskGroup(of: (URL, Date, Track).self) { group in
+            var pending = files[...]
+            var results: [(URL, Date, Track)] = []
+
+            func startNext() {
+                guard let file = pending.popFirst() else { return }
+                group.addTask { (file.url, file.modified, await Track.load(from: file.url)) }
+            }
+
+            for _ in 0..<8 { startNext() }
+            while let result = await group.next() {
+                results.append(result)
+                startNext()
+            }
+            return results
+        }
     }
 
     /// The playlist's songs in order, skipping any whose file is gone.
