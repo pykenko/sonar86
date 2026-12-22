@@ -8,11 +8,12 @@ struct NowPlayingView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // Short windows: cover on the left, details on the right. Tall windows: stacked.
-            let sideBySide = geometry.size.height < 600
+            // Most windows: cover on the left, details on the right. Very tall windows: stacked.
+            // (Stacked needs the cover plus ~420 pt for the header, titles and controls.)
+            let sideBySide = geometry.size.height < 820
             let coverSize = sideBySide
                 ? min(geometry.size.height - 150, geometry.size.width * 0.38, 340)
-                : min(geometry.size.width * 0.42, geometry.size.height - 330, 380)
+                : min(geometry.size.width * 0.42, geometry.size.height - 420, 380)
 
             ZStack {
                 background
@@ -125,28 +126,33 @@ struct NowPlayingView: View {
         .animation(.spring(response: 0.45, dampingFraction: 0.7), value: player.isPlaying)
     }
 
+    /// The blurred cover fills the window as an overlay, so it never changes the layout.
+    /// (As a sibling in a ZStack, a square cover set to .fill grew taller than the window
+    /// and pushed the content off the bottom.)
     private var background: some View {
-        ZStack {
-            Theme.background
-            if let track = player.current, let image = ArtworkCache.shared.image(for: track, points: 128) {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .blur(radius: 70)
-                    .opacity(0.75)
-                    .id(track.id)
-                    .transition(.opacity)
-            } else {
-                Theme.coverGradient.opacity(0.35)
+        Theme.background
+            .overlay {
+                if let track = player.current, let image = ArtworkCache.shared.image(for: track, points: 128) {
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .blur(radius: 70)
+                        .opacity(0.75)
+                        .id(track.id)
+                        .transition(.opacity)
+                } else {
+                    Theme.coverGradient.opacity(0.35)
+                }
             }
-            // Darken with the theme color so text stays readable
-            LinearGradient(
-                colors: [Theme.background.opacity(0.35), Theme.background.opacity(0.85)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .clipped()
-        .ignoresSafeArea()
+            .overlay {
+                // Darken with the theme color so text stays readable
+                LinearGradient(
+                    colors: [Theme.background.opacity(0.35), Theme.background.opacity(0.85)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .clipped()
+            .ignoresSafeArea()
     }
 }
