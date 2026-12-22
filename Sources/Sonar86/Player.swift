@@ -61,6 +61,12 @@ final class Player {
     @ObservationIgnored private var volumeBeforeMute: Double = 1
     @ObservationIgnored private var lastSessionSave = Date.distantPast
 
+    /// Called once per song when it counts as played (the app adds it to the history).
+    @ObservationIgnored var onPlayCounted: ((Track) -> Void)?
+    @ObservationIgnored private var listenedSeconds: Double = 0
+    @ObservationIgnored private var playCounted = false
+    @ObservationIgnored private var lastTick: Date?
+
     private enum Keys {
         static let volume = "volume"
         static let shuffle = "shuffle"
@@ -92,6 +98,7 @@ final class Player {
                 if let d = self.player.currentItem?.duration, d.isNumeric, d.seconds != self.duration {
                     self.duration = d.seconds
                 }
+                self.countListening()
                 // Remember the position every few seconds
                 if self.isPlaying, Date().timeIntervalSince(self.lastSessionSave) > 5 {
                     self.saveSession()
@@ -213,6 +220,7 @@ final class Player {
 
     private func songEnded() {
         if repeatMode == .one {
+            resetPlayCount()   // each repeat counts as a new play
             seek(to: 0)
             player.play()
         } else {
@@ -282,6 +290,7 @@ final class Player {
     }
 
     private func start(_ track: Track) {
+        resetPlayCount()
         current = track
         player.replaceCurrentItem(with: AVPlayerItem(url: track.url))
         currentTime = 0
@@ -290,6 +299,30 @@ final class Player {
         isPlaying = true
         updateNowPlaying()
         saveSession()
+    }
+
+    // MARK: - Listening history
+
+    /// Adds up time actually spent playing (seeking doesn't count), then reports the play once.
+    private func countListening() {
+        let now = Date()
+        if isPlaying, let lastTick {
+            listenedSeconds += min(now.timeIntervalSince(lastTick), 1)
+        }
+        lastTick = now
+
+        guard !playCounted, let current else { return }
+        let needed = min(30, max(duration, 2) / 2)   // 30 s, or half of a short song
+        if listenedSeconds >= needed {
+            playCounted = true
+            onPlayCounted?(current)
+        }
+    }
+
+    private func resetPlayCount() {
+        listenedSeconds = 0
+        playCounted = false
+        lastTick = nil
     }
 
     // MARK: - Remember where you left off
@@ -334,6 +367,7 @@ final class Player {
         upNext = session.upNext.compactMap(library.track(named:))
         index = queue.firstIndex(of: track)
 
+        resetPlayCount()
         current = track
         player.replaceCurrentItem(with: AVPlayerItem(url: track.url))
         player.seek(to: CMTime(seconds: session.position, preferredTimescale: 600))

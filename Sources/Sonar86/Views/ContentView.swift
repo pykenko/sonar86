@@ -2,6 +2,7 @@ import SwiftUI
 
 enum SidebarItem: Hashable {
     case playlists
+    case history
     case songs
     case save
     case playlist(Playlist.ID)
@@ -77,6 +78,8 @@ struct ContentView: View {
                     .tag(SidebarItem.songs)
                 Label("Playlists", systemImage: "square.grid.2x2")
                     .tag(SidebarItem.playlists)
+                Label("History", systemImage: "clock.arrow.circlepath")
+                    .tag(SidebarItem.history)
                 Label("Save from YouTube", systemImage: "arrow.down.circle")
                     .badge(downloader.remainingCount)
                     .tag(SidebarItem.save)
@@ -139,6 +142,8 @@ struct ContentView: View {
         switch selection ?? .songs {
         case .playlists:
             playlistsGrid
+        case .history:
+            HistoryView()
         case .songs:
             LibraryView()
         case .save:

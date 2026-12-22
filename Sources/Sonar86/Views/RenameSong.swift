@@ -23,6 +23,7 @@ struct RenameSongSheet: View {
     @Environment(Library.self) private var library
     @Environment(PlaylistStore.self) private var playlists
     @Environment(Player.self) private var player
+    @Environment(HistoryStore.self) private var history
     @Environment(\.dismiss) private var dismiss
     @State private var title: String
     @State private var isWorking = false
@@ -107,6 +108,7 @@ struct RenameSongSheet: View {
             do {
                 let newURL = try await library.rename(song, to: newTitle)
                 playlists.renameEverywhere(song.url.lastPathComponent, to: newURL.lastPathComponent)
+                history.renameEverywhere(song.url.lastPathComponent, to: newURL.lastPathComponent, title: newTitle)
                 if let updated = library.tracks.first(where: { $0.url == newURL }) {
                     player.replace(song.id, with: updated)
                 }

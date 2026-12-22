@@ -8,6 +8,7 @@ struct Sonar86App: App {
     @State private var player = Player()
     @State private var downloader = Downloader()
     @State private var playlists = PlaylistStore()
+    @State private var history = HistoryStore()
     @State private var showingSplash = true
 
     var body: some Scene {
@@ -24,12 +25,14 @@ struct Sonar86App: App {
             .environment(player)
             .environment(downloader)
             .environment(playlists)
+            .environment(history)
             .frame(minWidth: 780, minHeight: 440)
             .tint(Theme.accent)
             .foregroundStyle(Theme.cream)
             .preferredColorScheme(.dark)
             .task {
                 downloader.onSaved = { [library] in await library.reload() }
+                player.onPlayCounted = { [history] track in history.record(track) }
                 SpaceBarShortcut.install(for: player)
                 await library.reload()
                 player.restoreSession(from: library)

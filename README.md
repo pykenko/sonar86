@@ -17,6 +17,7 @@ Paste a YouTube link and it saves the audio to your library using [yt-dlp](https
 - Keyboard shortcuts: Space play/pause, ⌘← / ⌘→ previous / next, ⌘↑ / ⌘↓ volume
 - Remembers the last song and position when you reopen the app
 - Now Playing view: click the cover in the player bar for a big cover over a blurred background (Esc to close)
+- Listening history: Recently Played (by day) and Most Played (all time, 30 days, 7 days). A song counts as played after 30 seconds of listening
 - Media keys and Control Center "Now Playing" support
 - Search, double-click to play, next / previous, seeking
 
