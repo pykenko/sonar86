@@ -18,6 +18,7 @@ Paste a YouTube link and it saves the audio to your library using [yt-dlp](https
 - Remembers the last song and position when you reopen the app
 - Now Playing view: click the cover in the player bar for a big cover over a blurred background (Esc to close)
 - Listening history: Recently Played (by day) and Most Played (all time, 30 days, 7 days). A song counts as played after 30 seconds of listening
+- Optional Discord Rich Presence extension ("Listening to Sonar86")
 - Media keys and Control Center "Now Playing" support
 - Search, double-click to play, next / previous, seeking
 
@@ -46,9 +47,28 @@ Drag `build/Sonar86.app` into `/Applications` to keep it.
 
 For development you can also run it directly with `swift run`, or open `Package.swift` in Xcode and press ⌘R.
 
+## Extensions
+
+Extensions are optional add-ons that run as separate programs. Turn them on in **Sonar86 → Settings… → Extensions**.
+
+### Discord Rich Presence
+
+Shows the song you're playing on your Discord profile ("Listening to Sonar86", with the title, artist and a progress bar). It clears when you pause.
+
+Turn it on in **Settings → Extensions → Discord Rich Presence**. That's all: the Application ID is already set to Sonar86's own Discord app, so there's nothing to set up. The Discord app must be running.
+
+To show a different name or picture, create your own application in the [Discord Developer Portal](https://discord.com/developers/applications) and paste its Application ID in **Settings → Extensions**. Upload the picture under **Rich Presence → Art Assets** with the name `logo`.
+
+The extension's code is in `Extensions/DiscordPresence/`.
+
+### Writing an extension
+
+Sonar86 posts a macOS distributed notification named `io.github.sonar86.nowPlaying` whenever the song, play state or position changes. Its `userInfo` contains `title`, `artist`, `duration`, `position` (seconds) and `isPlaying`; when nothing is playing it only contains `isPlaying: false`. Post `io.github.sonar86.requestNowPlaying` to get the current state right away.
+
 ## Notes
 
 - Your music lives in `~/Music/Sonar86`. Any supported audio file you put there shows up in the library.
+- Playlists, playlist covers and listening history are saved in `~/Library/Application Support/Sonar86`. Rebuilding or reinstalling the app keeps them.
 - YouTube changes things often and yt-dlp breaks when it does. If downloads start failing, update it: `brew upgrade yt-dlp`.
 
 ## Copyright & responsible use

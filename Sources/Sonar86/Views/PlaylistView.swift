@@ -33,7 +33,7 @@ struct PlaylistView: View {
                     songList(tracks)
                 }
             }
-            .renameSongAlert($renaming)
+            .renameSongSheet($renaming)
             .navigationTitle(playlist.name)
             .toolbar {
                 ToolbarItem(placement: .navigation) {

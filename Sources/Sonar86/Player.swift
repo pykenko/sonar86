@@ -78,6 +78,12 @@ final class Player {
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var quitObserver: NSObjectProtocol?
+    @ObservationIgnored private var requestObserver: NSObjectProtocol?
+
+    /// Extensions listen for this (see Extensions/). userInfo: title, artist, duration, position, isPlaying.
+    static let nowPlayingNotification = Notification.Name("io.github.sonar86.nowPlaying")
+    /// Extensions post this when they start, to get the current song.
+    static let requestNowPlayingNotification = Notification.Name("io.github.sonar86.requestNowPlaying")
 
     init() {
         let defaults = UserDefaults.standard
@@ -119,7 +125,18 @@ final class Player {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.saveSession() }
+            MainActor.assumeIsolated {
+                self?.saveSession()
+                self?.announceNowPlaying(stopped: true)
+            }
+        }
+
+        requestObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Self.requestNowPlayingNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.announceNowPlaying() }
         }
 
         setUpRemoteCommands()
@@ -286,6 +303,7 @@ final class Player {
         duration = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         MPNowPlayingInfoCenter.default().playbackState = .stopped
+        announceNowPlaying()
         saveSession()
     }
 
@@ -435,5 +453,20 @@ final class Player {
         }
         info.nowPlayingInfo = dict
         info.playbackState = isPlaying ? .playing : .paused
+        announceNowPlaying()
+    }
+
+    /// Tells extensions (like Discord Rich Presence) what's playing. Local to this Mac only.
+    private func announceNowPlaying(stopped: Bool = false) {
+        var info: [String: Any] = ["isPlaying": !stopped && isPlaying]
+        if !stopped, let current {
+            info["title"] = current.title
+            info["artist"] = current.artist
+            info["duration"] = duration
+            info["position"] = currentTime
+        }
+        DistributedNotificationCenter.default().postNotificationName(
+            Self.nowPlayingNotification, object: nil, userInfo: info, deliverImmediately: true
+        )
     }
 }

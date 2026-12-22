@@ -8,6 +8,11 @@ let package = Package(
         .executableTarget(
             name: "Sonar86",
             path: "Sources/Sonar86"
-        )
+        ),
+        // Optional extension, started by Sonar86 when enabled in Settings
+        .executableTarget(
+            name: "Sonar86Discord",
+            path: "Extensions/DiscordPresence"
+        ),
     ]
 )

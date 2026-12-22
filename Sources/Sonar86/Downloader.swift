@@ -51,8 +51,6 @@ final class Downloader {
         queue.filter { !$0.isFinished }.count
     }
 
-    var isBusy: Bool { remainingCount > 0 }
-
     @ObservationIgnored private var isWorking = false
     @ObservationIgnored private var currentID: QueueItem.ID?
     @ObservationIgnored private var finalPath: String?

@@ -12,7 +12,7 @@ struct RenameSongModifier: ViewModifier {
 }
 
 extension View {
-    func renameSongAlert(_ track: Binding<Track?>) -> some View {
+    func renameSongSheet(_ track: Binding<Track?>) -> some View {
         modifier(RenameSongModifier(track: track))
     }
 }

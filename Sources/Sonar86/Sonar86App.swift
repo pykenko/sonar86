@@ -9,6 +9,7 @@ struct Sonar86App: App {
     @State private var downloader = Downloader()
     @State private var playlists = PlaylistStore()
     @State private var history = HistoryStore()
+    @State private var discord = DiscordPresenceExtension()
     @State private var showingSplash = true
 
     var body: some Scene {
@@ -36,6 +37,7 @@ struct Sonar86App: App {
                 SpaceBarShortcut.install(for: player)
                 await library.reload()
                 player.restoreSession(from: library)
+                discord.restart()   // starts the Discord extension if it's turned on
             }
             .task {
                 try? await Task.sleep(for: .seconds(1.5))
@@ -44,6 +46,11 @@ struct Sonar86App: App {
         }
         .defaultSize(width: 920, height: 600)
         .commands { PlayerCommands(player: player) }
+
+        Settings {
+            SettingsView()
+                .environment(discord)
+        }
     }
 }
 

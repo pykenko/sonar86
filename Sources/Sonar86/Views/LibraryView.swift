@@ -34,7 +34,7 @@ struct LibraryView: View {
                 table
             }
         }
-        .renameSongAlert($renaming)
+        .renameSongSheet($renaming)
         .navigationTitle("Songs")
         .navigationSubtitle("\(library.tracks.count) songs")
         .searchable(text: $search, prompt: "Search songs")
